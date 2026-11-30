@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gig log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: loud and personal, a fan's scrapbook of nights out
+   IDEA: a ledger of ticket stubs
+   PICTURE: the gig list itself, each row led by its ticket
+   COLOUR and TYPE: tomato red band, ink, electric blue accent; Anton display + Archivo
+   LAYOUT: red header with running totals, search bar, year-grouped condensed list, dialogs */
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f2,#131215);--card:light-dark(#fff,#1e1c21);--ink:light-dark(#18171b,#f1eff3);--mute:light-dark(#67646d,#a6a2ab);--line:light-dark(#dcd9d3,#34313a);--red:light-dark(#e2372b,#b9261c);--blue:light-dark(#2340f0,#7d8cff);--field:light-dark(#fff,#18171b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3,.big{font-family:Anton,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+header{background:var(--red);color:#fff}
+.top{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(44px,8vw,96px);letter-spacing:.01em}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;margin-top:28px;background:rgba(255,255,255,.35);border:2px solid rgba(255,255,255,.35)}
+.stats div{background:var(--red);padding:14px 16px}
+.stats b{display:block;font-family:Anton,sans-serif;font-weight:400;font-size:clamp(28px,4.5vw,48px);line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats span{font-size:14px;opacity:.9}
+.most{margin:12px 0 0;font-size:15px;opacity:.95}
+.most:empty{display:none}
+.tabs{display:flex;gap:4px;margin:24px 0 calc(-1*clamp(24px,4vw,56px))}
+.tabs a{color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:12px 12px 0 0;min-height:44px}
+.tabs a[aria-current=page]{background:var(--bg);color:var(--ink)}
+.tabs a:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+.sbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-top:24px}
+.sbar select{width:auto}
+.sbar h2{font-size:clamp(30px,4vw,40px)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:20px}
+.tile{background:var(--card);border-radius:12px;padding:14px 16px;box-shadow:0 1px 0 var(--line)}
+.tile b{display:block;font-family:Anton,sans-serif;font-weight:400;font-size:clamp(30px,4vw,42px);line-height:1.1}
+.tile span{color:var(--mute);font-size:14px}
+.panel{background:var(--card);border-radius:14px;padding:20px;margin-top:20px;box-shadow:0 1px 0 var(--line)}
+.panel h3{font-size:26px;margin-bottom:4px}
+.panel .note{margin:0 0 14px;color:var(--mute);font-size:14px}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:0 20px}
+.rank{display:grid;gap:2px}
+.rk{all:unset;box-sizing:border-box;display:grid;grid-template-columns:28px minmax(0,11em) minmax(0,1fr) 2.5em;gap:10px;align-items:center;min-height:40px;padding:2px 6px;border-radius:8px;cursor:pointer}
+.rk:hover{background:light-dark(#f1efeb,#26232a)}
+.rk:focus-visible{outline:3px solid var(--blue)}
+.rk .n{color:var(--mute);font-size:14px;text-align:right}
+.rk .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk .tr{height:14px;display:flex}
+.rk .fill{height:100%;background:var(--red);border-radius:0 4px 4px 0;min-width:4px}
+.rk .v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.cols{display:flex;align-items:flex-end;gap:4px;height:200px;padding-top:24px;border-bottom:1px solid var(--line)}
+.col{flex:1 1 0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;position:relative;cursor:default}
+.col i{display:block;width:min(100%,44px);background:var(--red);border-radius:4px 4px 0 0;min-height:2px}
+.col:hover i{background:var(--blue)}
+.col em{font-style:normal;font-size:13px;font-weight:700;margin-bottom:4px;font-variant-numeric:tabular-nums}
+.labs{display:flex;gap:4px;margin-top:6px}.labs span{flex:1 1 0;text-align:center;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden}
+.li{display:none}
+@media(max-width:600px){.labs .lf{display:none}.labs .li{display:inline}}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px 20px;margin:0}
+.facts dt{color:var(--mute);font-size:14px}.facts dd{margin:0;font-weight:700}
+@media(max-width:600px){.rk{grid-template-columns:22px minmax(0,8em) minmax(0,1fr) 2.2em;gap:8px}.tabs a{padding:12px 16px}}
+button,.btn{font:inherit;font-weight:700;min-height:44px;padding:0 20px;border-radius:999px;border:2px solid currentColor;background:transparent;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.gig:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+header .primary{background:#fff;color:#18171b;border-color:#fff}
+button:disabled{opacity:.5;cursor:default}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding-block:20px 0}
+.bar input{flex:1 1 240px}
+input,select,textarea{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:2px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);width:100%}
+.bar select{width:auto}
+.xp{display:flex;flex-wrap:wrap;gap:8px}
+.xp button{font-size:15px;padding:0 16px}
+.status{color:var(--mute);font-size:15px;margin:12px 0 0}
+.status:empty{display:none}
+.year{display:flex;align-items:baseline;gap:12px;margin:36px 0 16px;border-bottom:3px solid var(--ink);padding-bottom:6px}
+.year h2{font-size:40px}.year span{color:var(--mute)}
+.list{display:flex;flex-direction:column;background:var(--card);border-radius:14px;overflow:hidden;box-shadow:0 1px 0 var(--line),0 8px 22px -16px rgba(0,0,0,.45)}
+.gig{all:unset;box-sizing:border-box;display:grid;grid-template-columns:88px 92px minmax(0,1fr) auto;gap:16px;align-items:center;padding:10px 18px 10px 10px;cursor:pointer;border-top:1px solid var(--line);transition:background .15s}
+.gig:first-child{border-top:0}
+.gig:hover{background:light-dark(#f1efeb,#26232a)}
+.gig:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
+.tk{position:relative;width:88px;height:62px;border-radius:6px;overflow:hidden;background:var(--red);display:grid;place-items:center;transform:rotate(-2deg);box-shadow:0 3px 8px -4px rgba(0,0,0,.5)}
+.tk img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;display:block}
+.tk:has(img):not(.tix){background:light-dark(#ece9e4,#2a272e)}
+.tk.tix{background:transparent;box-shadow:none;overflow:visible}.tk.tix img{filter:drop-shadow(0 3px 5px rgba(0,0,0,.35))}
+.tk .ini{font-family:Anton,sans-serif;font-size:26px;color:rgba(255,255,255,.9)}
+.when{display:flex;flex-direction:column;line-height:1.1;font-weight:700;color:light-dark(#d42f23,#ff6a5e);white-space:nowrap}
+.when b{font-family:Anton,sans-serif;font-weight:400;font-size:30px}
+.when b.rng{font-size:23px}
+.when span{font-size:13px}
+.main .t{display:block;font-family:Anton,Impact,sans-serif;line-height:1.1;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{display:block;margin:2px 0 0;color:var(--mute);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.end{text-align:right;font-size:14px;color:var(--mute);white-space:nowrap}
+.price{display:block;font-weight:700;font-size:16px;color:var(--ink)}
+.dwhen{font-size:14px;font-weight:700;color:light-dark(#d42f23,#ff6a5e)}
+@media(max-width:600px){.gig{grid-template-columns:72px minmax(0,1fr) auto;gap:12px;padding-right:12px}.tk{width:72px;height:52px}.gig .when{display:none}.mdate{display:inline!important}}
+.mdate{display:none}
+.empty{text-align:center;padding:64px 16px;border:2px dashed var(--line);border-radius:16px;margin-top:28px}
+.empty h2{font-size:36px;margin-bottom:8px}
+dialog{border:0;padding:0;border-radius:18px;background:var(--card);color:var(--ink);width:min(720px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
+dialog::backdrop{background:rgba(10,8,12,.6)}
+.dh{display:flex;justify-content:space-between;align-items:start;gap:12px;padding:20px 22px 0}
+.dh h2{font-size:clamp(30px,5vw,44px)}
+.x{min-width:44px;padding:0;border-color:var(--line)}
+.db{padding:16px 22px 22px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--mute);margin:6px 0 0}
+.meta b{color:var(--ink)}
+.desc{white-space:pre-wrap;margin:16px 0;overflow-wrap:anywhere}
+.desc a{color:var(--blue);text-decoration:underline;text-underline-offset:2px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.pgrid>button{all:unset;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--line);cursor:zoom-in}
+.pgrid>button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.pgrid img{width:100%;height:100%;object-fit:cover;display:block}
+.pgrid.posters>button{aspect-ratio:2/3}.pgrid.posters img{object-fit:contain}
+.pgrid.one{grid-template-columns:minmax(0,1fr)}.pgrid.one>button{aspect-ratio:3/2;background:#000}.pgrid.one img{object-fit:contain}
+@media(max-width:600px){.pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+h4{margin:22px 0 8px;font-size:15px}
+.ticket{all:unset;display:block;max-width:340px;cursor:zoom-in}
+.ticket img{width:100%;display:block;filter:drop-shadow(0 6px 12px rgba(0,0,0,.3))}
+.ticket:focus-visible{outline:3px solid var(--blue);outline-offset:4px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.danger{color:var(--red)}
+form{display:grid;gap:16px}
+label{display:grid;gap:6px;font-weight:700;font-size:15px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.pr2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.pr{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:8px}
+.hint{font-weight:400;color:var(--mute);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--ink);color:var(--bg);border-radius:999px;padding:4px 4px 4px 12px;font-weight:500}
+.chip:first-child{background:var(--red);color:#fff}
+.chip button{min-height:32px;min-width:32px;padding:0;border:0;color:inherit}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.th{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--line)}
+.th img{width:100%;height:100%;object-fit:cover}
+.th button{position:absolute;top:4px;right:4px;min-height:32px;min-width:32px;padding:0;background:rgba(0,0,0,.65);color:#fff;border:0}
+.file{display:inline-flex;align-items:center;justify-content:center;width:fit-content;border:2px dashed var(--line);border-radius:10px;padding:10px 16px;cursor:pointer;font-weight:700}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.file:focus-within{outline:3px solid var(--blue)}
+.err{color:var(--red);font-weight:700;margin:0}
+.err:empty{display:none}
+#lb{background:transparent;width:auto;max-width:96vw}
+#lb img{max-width:96vw;max-height:92dvh;display:block;border-radius:8px}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}.top{align-items:start}.dh,.db{padding-inline:16px}}
+@media(prefers-reduced-motion:reduce){.gig{transition:none}}
+</style></head><body>
+<header class="band"><div class="wrap">
+  <div class="top"><h1>Gig log</h1></div>
+  <div class="stats" id="stats"></div>
+  <p class="most" id="most"></p>
+  <nav class="tabs" aria-label="Sections"><a href="#" id="tGigs">Gigs</a><a href="#stats" id="tStats">Stats</a></nav>
+</div></header>
+<main class="band" style="padding-top:0"><div class="wrap">
+  <p class="status" id="status"></p>
+  <div id="statsView" hidden></div>
+  <div id="gigsView">
+  <div class="bar">
+    <input id="q" type="search" placeholder="Search events, bands, venues, cities…" aria-label="Search gigs">
+    <select id="sort" aria-label="Sort"><option value="new">Newest first</option><option value="old">Oldest first</option></select>
+  </div>
+  <div id="list"></div>
+  </div>
+  <p class="status" id="foot" style="margin-top:32px"></p>
+</div></main>
+
+<dialog id="view"></dialog>
+<dialog id="lb"><img id="lbImg" alt=""></dialog>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SYM={GBP:'£',EUR:'€',USD:'$'};
+const src=p=>String(p).split('/').map(encodeURIComponent).join('/');
+let db=null,assets=null,editable=false,gigs=[],q='',sort='new',cur=null,form=null;
+
+const money=(n,c)=>(SYM[c]||'')+Number(n).toLocaleString('en-GB',{minimumFractionDigits:Number(n)%1?2:0,maximumFractionDigits:2})+(SYM[c]?'':' '+c);
+const dt=d=>{const x=new Date(d+'T12:00');return isNaN(x)?null:x};
+const fmtDate=(d,o)=>{const x=dt(d);return x?x.toLocaleDateString('en-GB',o||{weekday:'short',day:'numeric',month:'short',year:'numeric'}):'No date'};
+const endOf=g=>g.endDate&&g.date&&String(g.endDate)>String(g.date)?dt(g.endDate):null;
+const f=(x,o)=>x.toLocaleDateString('en-GB',o);
+const part=(x,wk,mo,yr)=>`${f(x,{weekday:wk})} ${x.getDate()} ${f(x,{month:mo})}${yr?' '+x.getFullYear():''}`;
+function rangeLong(g){const a=dt(g.date),b=endOf(g);if(!a)return 'No date';
+  if(!b)return part(a,'long','long',1);
+  return part(a,'short','short',a.getFullYear()!==b.getFullYear())+' – '+part(b,'short','short',1);}
+function rangeShort(g){const a=dt(g.date),b=endOf(g);if(!a)return '';
+  if(!b)return f(a,{day:'numeric',month:'short'});
+  return a.getMonth()===b.getMonth()&&a.getFullYear()===b.getFullYear()?a.getDate()+'–'+f(b,{day:'numeric',month:'short'}):f(a,{day:'numeric',month:'short'})+' – '+f(b,{day:'numeric',month:'short'});}
+const days=g=>{const a=dt(g.date),b=endOf(g);return b?Math.round((b-a)/864e5)+1:1};
+function linkify(t){
+  t=String(t);let out='',last=0;
+  for(const m of t.matchAll(/\b(?:https?:\/\/|www\.)[^\s<>"]+/gi)){
+    let u=m[0];const trail=u.match(/[.,;:!?'")\]]+$/);if(trail)u=u.slice(0,-trail[0].length);
+    let href=/^www\./i.test(u)?'https://'+u:u.replace(/^http:\/\//i,'https://');
+    out+=esc(t.slice(last,m.index))+`<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a>`;last=m.index+u.length;
+  }
+  return out+esc(t.slice(last));
+}
+const status=t=>{$('#status').textContent=t};
+const bandsOf=g=>Array.isArray(g.bands)?g.bands.map(String):[];
+const photosOf=g=>Array.isArray(g.photos)?g.photos.map(String):[];
+const postersOf=g=>Array.isArray(g.posters)?g.posters.map(String):[];
+
+function renderStats(){
+  const bands=new Map(),cities=new Set();let total=0;
+  for(const g of gigs){
+    for(const b of bandsOf(g)){const k=b.trim().toLowerCase();if(k)bands.set(k,{name:b.trim(),n:(bands.get(k)?.n||0)+1})}
+    if(g.city)cities.add(String(g.city).trim().toLowerCase());
+    total+=days(g);
+  }
+  $('#stats').innerHTML=[[total,total===1?'gig':'gigs'],[bands.size,'bands seen'],[cities.size,cities.size===1?'city':'cities']]
+    .map(([v,l])=>`<div><b title="${esc(v)}">${esc(v)}</b><span>${l}</span></div>`).join('');
+  const top=tally(gigs,bandsOf)[0];
+  $('#most').textContent=top&&top.n>1?`Most seen: ${top.name}, ${top.n} times`:'';
+}
+
+function card(g){
+  const b=bandsOf(g),p=photosOf(g),img=g.ticket||p[0]||postersOf(g)[0],ev=String(g.event||'').trim();
+  const head=ev||b[0]||'Untitled gig',lineup=ev?b.join(', '):b.slice(1).join(', ');
+  const x=dt(g.date),where=[g.venue,g.city].filter(Boolean).join(', ');
+  const short=rangeShort(g),y=endOf(g);
+  const sub=[lineup&&(ev?'':'with ')+lineup,where].filter(Boolean).join(' · ');
+  return `<button class="gig" data-id="${esc(g.id)}">
+    <span class="tk${g.ticket?' tix':''}">${img?`<img src="${esc(src(img))}" alt="" loading="lazy">`:`<span class="ini">${esc(head[0]||'?')}</span>`}</span>
+    <span class="when">${x?(y?`<b class="rng">${x.getDate()}–${y.getDate()}</b><span>${esc(x.getMonth()===y.getMonth()?f(y,{month:'short',year:'numeric'}):f(x,{month:'short'})+'–'+f(y,{month:'short',year:'numeric'}))}</span>`:`<b>${x.getDate()}</b><span>${esc(f(x,{month:'short',year:'numeric'}))}</span>`):'<span>No date</span>'}</span>
+    <span class="main"><span class="t">${esc(head)}</span><span class="sub"><span class="mdate">${esc(short)}${short&&sub?' · ':''}</span>${esc(sub)}</span></span>
+    <span class="end">${p.length?p.length+(p.length===1?' photo':' photos'):''}</span>
+  </button>`;
+}
+
+function render(){
+  renderStats();
+  if(!$('#statsView').hidden)renderStatsPage();
+  const t=q.trim().toLowerCase();
+  let list=gigs.filter(g=>!t||[g.event,...bandsOf(g),g.venue,g.city,g.description].join(' ').toLowerCase().includes(t));
+  list.sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))*(sort==='new'?-1:1));
+  if(!gigs.length){$('#list').innerHTML=`<div class="empty"><h2>No gigs yet</h2><p>${editable?'Log your first one with the button up top — ticket, photos and all.':'Gigs will appear here once they’re logged.'}</p></div>`;return}
+  if(!list.length){$('#list').innerHTML=`<div class="empty"><h2>Nothing matches</h2><p>Try another band, venue or city.</p></div>`;return}
+  const groups=[];
+  for(const g of list){const y=dt(g.date)?.getFullYear()||'Undated';let last=groups[groups.length-1];if(!last||last.y!==y)groups.push(last={y,items:[]});last.items.push(g)}
+  $('#list').innerHTML=groups.map(gr=>`<section><div class="year"><h2>${esc(gr.y)}</h2><span>${esc((n=>n+(n===1?' gig':' gigs'))(gr.items.reduce((t,g)=>t+days(g),0)))}</span></div><div class="list">${gr.items.map(card).join('')}</div></section>`).join('');
+}
+
+$('#list').addEventListener('click',e=>{const s=e.target.closest('.gig');if(s)openView(s.dataset.id)});
+$('#q').addEventListener('input',e=>{q=e.target.value;render()});
+$('#sort').addEventListener('change',e=>{sort=e.target.value;render()});
+for(const d of document.querySelectorAll('dialog'))d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-close]'))d.close()});
+const zoom=id=>{$('#lbImg').src=src(id);$('#lb').showModal()};
+
+function openView(id){
+  const g=gigs.find(x=>x.id===id);if(!g)return;cur=id;
+  const b=bandsOf(g),p=photosOf(g),ps=postersOf(g),ev=String(g.event||'').trim();
+  $('#view').innerHTML=`<div class="dh"><div><span class="dwhen">${esc(rangeLong(g))}${days(g)>1?` · ${days(g)} days`:''}</span><h2>${esc(ev||b[0]||'Untitled gig')}</h2></div><button class="x" data-close aria-label="Close">✕</button></div>
+  <div class="db">
+    ${ev&&b.length?`<p style="margin:0">Line-up <b>${esc(b.join(', '))}</b></p>`:b.length>1?`<p style="margin:0">with <b>${esc(b.slice(1).join(', '))}</b></p>`:''}
+    <p class="meta">${g.venue?`<span>Venue <b>${esc(g.venue)}</b></span>`:''}${g.city?`<span>City <b>${esc(g.city)}</b></span>`:''}${typeof g.price==='number'?`<span>Paid <b>${esc(money(g.price,g.currency||'GBP'))}</b></span>`:''}</p>
+    ${g.description?`<p class="desc">${linkify(g.description)}</p>`:''}
+    ${g.ticket?`<h4>Ticket</h4><button class="ticket" data-z="${esc(g.ticket)}" aria-label="Open ticket"><img src="${esc(src(g.ticket))}" alt="Ticket"></button>`:''}
+    ${p.length?`<h4>Photos</h4><div class="pgrid${p.length===1?' one':''}">${p.map((x,i)=>`<button data-z="${esc(x)}" aria-label="Open photo ${i+1}"><img src="${esc(src(x))}" alt="Photo ${i+1}" loading="lazy"></button>`).join('')}</div>`:''}
+    ${ps.length?`<h4>Poster</h4><div class="pgrid posters">${ps.map((x,i)=>`<button data-z="${esc(x)}" aria-label="Open poster ${i+1}"><img src="${esc(src(x))}" alt="Poster ${i+1}" loading="lazy"></button>`).join('')}</div>`:''}
+    ${editable?`<div class="acts"><button class="primary" id="ed">Edit</button><button class="danger" id="del">Delete gig</button></div>`:''}
+  </div>`;
+  $('#view').showModal();
+}
+$('#view').addEventListener('click',e=>{
+  const z=e.target.closest('[data-z]');if(z){zoom(z.dataset.z);return}
+  if(e.target.id==='ed'){$('#view').close();openEdit(gigs.find(x=>x.id===cur))}
+  if(e.target.id==='del')delGig(e.target);
+});
+$('#lb').addEventListener('click',()=>$('#lb').close());
+
+let armed=null;
+async function delGig(btn){
+  if(armed!==cur){armed=cur;btn.textContent='Tap again to delete';setTimeout(()=>{if(btn.isConnected)btn.textContent='Delete gig';armed=null},3500);return}
+  const g=gigs.find(x=>x.id===cur);btn.disabled=true;btn.textContent='Deleting…';
+  try{await db.doc('gigs/'+cur).delete();$('#view').close();
+    for(const id of [...photosOf(g),...postersOf(g),g.ticket].filter(Boolean)){try{await assets?.delete(id)}catch{}}
+  }catch(e){btn.disabled=false;btn.textContent='Couldn’t delete — try again'}
+  armed=null;
+}
+
+/* ---- stats page ---- */
+let syear='all';
+function eachDay(g){const a=dt(g.date);if(!a)return[];const out=[],n=days(g);for(let i=0;i<n;i++){const x=new Date(a);x.setDate(a.getDate()+i);out.push(x)}return out}
+function tally(list,keyFn){const m=new Map();for(const g of list){const seen=new Set();for(const raw of keyFn(g)){const name=String(raw||'').trim(),k=name.toLowerCase();if(!k||seen.has(k))continue;seen.add(k);const e=m.get(k)||{name,n:0};e.n++;m.set(k,e)}}
+  return [...m.values()].sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name))}
+function rankHtml(items,max,kind){
+  if(!items.length)return '<p class="note">Nothing logged yet.</p>';
+  const top=items[0].n;
+  return `<div class="rank">${items.slice(0,max).map((e,i)=>`<button class="rk" data-q="${esc(e.name)}" title="${esc(e.name)}: ${e.n} ${e.n===1?'time':'times'} — show these gigs"><span class="n">${i+1}</span><span class="nm">${esc(e.name)}</span><span class="tr"><span class="fill" style="width:${(e.n/top*100).toFixed(1)}%"></span></span><span class="v">${e.n}</span></button>`).join('')}</div>`;
+}
+function colsHtml(rows,short){
+  const top=Math.max(1,...rows.map(r=>r.n));
+  return `<div class="cols">${rows.map(r=>`<div class="col" title="${esc(r.full)}: ${r.n} ${r.n===1?'gig':'gigs'}">${r.n?`<em>${r.n}</em>`:''}<i style="height:${(r.n/top*85).toFixed(1)}%"></i></div>`).join('')}</div><div class="labs">${rows.map(r=>(short?`<span><span class="lf">${esc(r.lab)}</span><span class="li">${esc(r.lab[0])}</span></span>`:`<span>${esc(r.lab)}</span>`)).join('')}</div>`;
+}
+function renderStatsPage(){
+  const years=[...new Set(gigs.map(g=>dt(g.date)?.getFullYear()).filter(Boolean))].sort((a,b)=>b-a);
+  if(syear!=='all'&&!years.includes(+syear))syear='all';
+  const inYear=g=>syear==='all'||eachDay(g).some(x=>x.getFullYear()===+syear);
+  const list=gigs.filter(inYear);
+  const dayList=list.flatMap(g=>eachDay(g)).filter(x=>syear==='all'||x.getFullYear()===+syear);
+  const bands=tally(list,bandsOf),venues=tally(list,g=>[g.venue]),cities=tally(list,g=>[g.city]);
+  const multi=list.filter(g=>days(g)>1).length;
+  const label=syear==='all'?'all time':syear;
+  const tiles=[[dayList.length,dayList.length===1?'gig':'gigs'],[list.length,list.length===1?'event':'events'],[bands.length,'bands seen'],[venues.length,venues.length===1?'venue':'venues'],[cities.length,cities.length===1?'city':'cities'],[multi,multi===1?'multi-day event':'multi-day events']];
+  const months=Array.from({length:12},(_,i)=>({lab:new Date(2000,i,1).toLocaleDateString('en-GB',{month:'short'}),full:new Date(2000,i,1).toLocaleDateString('en-GB',{month:'long'}),n:0}));
+  for(const x of dayList)months[x.getMonth()].n++;
+  let yearsHtml='';
+  if(syear==='all'&&years.length){
+    const lo=Math.min(...years),hi=Math.max(...years),yr=[];
+    for(let y=lo;y<=hi;y++)yr.push({lab:(hi-lo>10?"'"+String(y).slice(2):String(y)),full:String(y),n:0});
+    for(const x of dayList)yr[x.getFullYear()-lo].n++;
+    yearsHtml=`<section class="panel"><h3>Gigs per year</h3><p class="note">Each day of a multi-day event counts as a gig.</p>${colsHtml(yr)}</section>`;
+  }
+  const sortedL=[...list].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const nm=g=>g?[String(g.event||'').trim()||bandsOf(g)[0]||'Untitled gig',[g.venue,g.city].filter(Boolean).join(', ')].filter(Boolean).join(' — ')+` (${rangeShort(g)}${dt(g.date)?' '+dt(g.date).getFullYear():''})`:'—';
+  const busiest=months.reduce((a,b)=>b.n>a.n?b:a,months[0]);
+  const longest=[...list].sort((a,b)=>days(b)-days(a))[0];
+  const headl=tally(list,g=>[bandsOf(g)[0]]);
+  $('#statsView').innerHTML=`
+  <div class="sbar"><h2>Your stats, ${esc(label)}</h2>
+    <select id="sYear" aria-label="Period"><option value="all">All time</option>${years.map(y=>`<option value="${y}"${String(y)===String(syear)?' selected':''}>${y}</option>`).join('')}</select></div>
+  ${!list.length?`<div class="empty"><h2>No stats yet</h2><p>Log a few gigs and they’ll add up here.</p></div>`:`
+  <div class="tiles">${tiles.map(([v,l])=>`<div class="tile"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>
+  <section class="panel"><h3>Most seen bands</h3><p class="note">Counted once per event, headliner or support. Tap a band to see those gigs.</p>${rankHtml(bands,15)}</section>
+  <div class="duo">
+    <section class="panel"><h3>Top venues</h3><p class="note">Events at each venue.</p>${rankHtml(venues,10)}</section>
+    <section class="panel"><h3>Top cities</h3><p class="note">Events in each city.</p>${rankHtml(cities,10)}</section>
+  </div>
+  ${yearsHtml}
+  <section class="panel"><h3>Busiest months</h3><p class="note">Gig days in each month${syear==='all'?', across all years':''}.</p>${colsHtml(months,1)}</section>
+  <section class="panel"><h3>Highlights</h3><dl class="facts">
+    <div><dt>First gig</dt><dd>${esc(nm(sortedL[0]))}</dd></div>
+    <div><dt>Most recent gig</dt><dd>${esc(nm(sortedL[sortedL.length-1]))}</dd></div>
+    <div><dt>Most seen headliner</dt><dd>${esc(headl[0]?`${headl[0].name} (${headl[0].n} ${headl[0].n===1?'time':'times'})`:'—')}</dd></div>
+    <div><dt>Busiest month</dt><dd>${esc(busiest.n?`${busiest.full} (${busiest.n} ${busiest.n===1?'gig':'gigs'})`:'—')}</dd></div>
+    ${longest&&days(longest)>1?`<div><dt>Longest event</dt><dd>${esc(nm(longest))} · ${days(longest)} days</dd></div>`:''}
+  </dl></section>`}`;
+}
+$('#statsView').addEventListener('change',e=>{if(e.target.id==='sYear'){syear=e.target.value;renderStatsPage()}});
+$('#statsView').addEventListener('click',e=>{const r=e.target.closest('[data-q]');if(!r)return;q=r.dataset.q;$('#q').value=q;location.hash='';route();render()});
+function route(){
+  const st=location.hash==='#stats';
+  $('#statsView').hidden=!st;$('#gigsView').hidden=st;
+  $('#tStats').toggleAttribute('aria-current',st);$('#tGigs').toggleAttribute('aria-current',!st);
+  if(st){$('#tStats').setAttribute('aria-current','page');renderStatsPage()}else $('#tGigs').setAttribute('aria-current','page');
+}
+window.addEventListener('hashchange',route);route();
+
+/* ---- snapshot data ---- */
+const DATA={"taken":"2026-11-30T06:36:05.581Z","gigs":[{"event":"","date":"2001-01-22","endDate":null,"bands":["Marilyn Manson","Disturbed","Godhead"],"venue":"Evening News Arena","city":"Manchester","description":"The first concert I ever attended as a wee 13 year old. At the time, Marilyn Manson seemed to be shocking just about everyone. People at school thought I was off to see a self-mutilated man perform self-fellatio on stage while throwing puppies into the crowd for them to gleefully stamp to death, Religious relatives had been warned about the show at church, and protesters lined the streets outside offering young concert-goers (seriously) cookies, in exchange for giving up their tickets.\n\nWhat actually transpired was a lot tamer than the hype might suggest, and a serious eye-opener for this then thirteen year old kid.","ticket":"photos/001-2001-01-22-marilyn-manson/ticket.jpg","photos":[],"posters":["photos/001-2001-01-22-marilyn-manson/poster-1.jpg"]},{"event":"","date":"2001-05-28","endDate":null,"bands":["Papa Roach","Alien Ant Farm"],"venue":"Apollo","city":"Manchester","description":"Yeah, there's a theme here. I basically developed my early music taste from music videos on Kerrang, Scuzz and MTV2. Setlist.fm informs me Papa Roach played a Faith No More cover at this show, which probably confused the hell out of me.","ticket":"photos/002-2001-05-28-papa-roach/ticket.jpg","photos":[],"posters":[]},{"event":"","date":"2001-06-10","endDate":null,"bands":["Limp Bizkit","Godsmack"],"venue":"Evening News Arena","city":"Manchester","description":"It's weird to think that Nu Metal was once so gigantic that the band behind 'Nookie' soundtracked the blockbuster film of the year, isn't it?\n\nBig enough that the best tickets we could get, the day they came out, had us watching them from up in the nosebleeds.","ticket":"photos/003-2001-06-10-limp-bizkit/ticket.jpg","photos":[],"posters":[]},{"event":"","date":"2001-09-15","endDate":null,"bands":["Linkin Park","Puddle Of Mudd","Adema","Dilated Peoples"],"venue":"Apollo","city":"Manchester","description":"The first of many, many times I saw one of my all-time favourite bands, Linkin Park, in Manchester, between this show and the ill-fated 2017 show that was sadly cancelled due to the bombings at the arena.\n\nI remember hating Dilated Peoples, even though I think they're great now. I loved Adema but had to do some hardcore googling the following day to find out who they were, and loved Puddle of Mudd, too.\n\nLinkin Park basically played all of Hybrid Theory, because that's all they had. It was great.","ticket":"photos/004-2001-09-15-linkin-park/ticket.jpg","photos":[],"posters":["photos/004-2001-09-15-linkin-park/poster-1.png"]},{"event":"","date":"2001-10-17","endDate":null,"bands":["Eels"],"venue":"Academy 1","city":"Manchester","description":"It's not nu-metal! The support 'band' on the other hand, was very metal indeed. A scantily clad woman grinding power tools on metal plates about her appendage for a few minutes, before Eels took to the stage.\n\nI fainted at this show and had to be pulled out of the crowd. Eels were great, though.","ticket":"photos/005-2001-10-17-eels/ticket.jpg","photos":[],"posters":[]},{"event":"","date":"2001-11-03","endDate":null,"bands":["Muse","Millionaire","Hundred Reasons"],"venue":"Apollo","city":"Manchester","description":"How much?! For the price of 1 ticket to Muse's (absolutely worth it, by the way) 2019 stadium tour, I could have had 6 tickets to this one!\n\nI don't remember anything about Millionaire, but Hundred Reasons went on to be a long time favourite band of mine.\nOddly, my lasting memory of Muse is them coming on stage to the backing of Tom Waits' sinister 'Whats He Building?' Muse have always brought the goods live, and I'm really glad I saw them touring Origin of Symmetry.","ticket":"photos/006-2001-11-03-muse/ticket.jpg","photos":[],"posters":[]},{"event":"","date":"2001-12-07","endDate":null,"bands":["Frenzal Rhomb","Slow Gherkin","Useless ID"],"venue":"Academy 3","city":"Manchester","description":"The first gig I went to that wasn't in a massive room, up against the barrier-less stage for Frenzal Rhomb in The Hop & Grape (now Academy 3) in Manchester. This show kicked off a life-long love of dingy punk rock shows, and Frenzal Rhomb went on to be one of my absolute favourite punk bands. My shit band, Scumface, would go on to open for them in Manchester 14 years later.","ticket":"photos/007-2001-12-07-frenzal-rhomb/ticket.jpg","photos":[],"posters":[]},{"event":"","date":"2001-12-17","endDate":null,"bands":["Mortiis"],"venue":"Academy 3","city":"Manchester","description":"Yeah, the guy with the nose. I have no idea who opened this show but it wasn't 'Freaks'. Mortiis was great. Tonnes heavier live than on record. Signatures on the ticket are two of his backing band. Can't remember which.","ticket":"photos/008-2001-12-17-mortiis/ticket.jpg","photos":[],"posters":[]},{"event":"","date":"2002-02-01","endDate":null,"bands":["Alien Ant Farm","Dredg"],"venue":"Academy 1","city":"Manchester","description":"My lasting memory of this night is that the support band, Dredg, were cool as hell. I don't think I ever listened to them again but I'm going to make a point of it.","ticket":"photos/009-2002-02-01-alien-ant-farm/ticket.jpg","photos":[],"posters":[]},{"event":"NME Awards Tour 2002","date":"2002-02-02","endDate":null,"bands":["Andrew W.K.","Lostprophets","Black Rebel Motorcycle Club","The Coral"],"venue":"Academy 1","city":"Manchester","description":"This is still to this day one of the most brilliant, eclectic lineups I've ever seen. Andrew WK headlined, with support from Lostprophets, who I loved tremendously for years, and went on to see a lot of times, but don't listen to anymore for reasons abundantly obvious, as well as Black Rebel Motorcycle Club and The Coral.\n\nAndrew WK was an absolute tour de force of party, though it was fairly clear most people were there for Lostprophets. All four bands killed it and were really nicely received by a pretty diverse crowd.\n\nCredit to David Rose's Gig Book for the Andrew W.K. setlist: https://gigbook.blogspot.com/2010/03/544-nme-carling-awards-tour-2002.html","ticket":"photos/010-2002-02-02-nme-awards-tour-2002/ticket.jpg","photos":["photos/010-2002-02-02-nme-awards-tour-2002/photo-1.jpg"],"posters":["photos/010-2002-02-02-nme-awards-tour-2002/poster-1.jpg"]},{"event":"","date":"2002-02-05","endDate":null,"bands":["Echo & the Bunnymen","Magic Alex"],"venue":"Ritz","city":"Manchester","description":"I have no idea what got me into Echo and the Bunnymen in 2002 or how I ended up at this show, but it was great. I listened to Ocean Rain pretty much on repeat afterwards.","ticket":"photos/011-2002-02-05-echo-the-bunnymen/ticket.jpg","photos":[],"posters":[]},{"event":"","date":"2002-02-08","endDate":null,"bands":["Kittie","Sikth"],"venue":"Academy 2","city":"Manchester","description":"In the first couple of years of going to gigs, I used to arrive obscenely early to get in the queue and get up front. Weirdly, I remember queueing outside the wrong venue for this as it'd been upgraded and I didn't know. Mostly, though, this one is notable for the first time of many I saw Sikth, and my first real moshpit, during their set.","ticket":"photos/012-2002-02-08-kittie/ticket.jpg","photos":[],"posters":["photos/012-2002-02-08-kittie/poster-1.jpg"]},{"event":"","date":"2002-02-09","endDate":null,"bands":["The Hives","Randy","Sahara Hotnights"],"venue":"Academy 1","city":"Manchester","description":"This one got upgraded to the main Academy hall because The Hives absolutely exploded in popularity when 'Hate To Say I Told You So' hit UK airwaves. If you've never seen The Hives live, you really must. They're arrogant, self-indulgent and pompous, but back it up 100% by being one of the best live bands on the planet.","ticket":"photos/013-2002-02-09-the-hives/ticket.jpg","photos":[],"posters":[]},{"event":"","date":"2002-02-11","endDate":null,"bands":["Puddle Of Mudd","Ellis"],"venue":"Academy 1","city":"Manchester","description":"I'm not really a fan nowadays, and I know they've got a hell of a reputation nowadays, but 14-year-old Mike definitely thought Puddle Of Mudd were great that night.\n\nMy favourite thing, by miles, about this ticket, though, is the comedy misspelling on the ticket.\nOpening the show were Ellis. I saw Ellis a few times as a support, headliner, and once at Download Festival on the Snickers Bowl. I can't find out anything about them nowadays but I really liked them. I'd really love to listen to their tracks again, if anyone knows where to find them.","ticket":"photos/014-2002-02-11-puddle-of-mudd/ticket.jpg","photos":[],"posters":[]},{"event":"","date":"2002-02-15","endDate":null,"bands":["Slipknot","American Head Charge","One Minute Silence","In Flames"],"venue":"Arena","city":"Manchester","description":"Since Slipknot single-handedly dragged me into metal, I'd waited quite a long time to see them. Three extra months, since the show was postponed. What a support lineup. American Head Charge, One Minute Silence and In Flames! I'd go see that exact bill in 2020.\n\nTeenage me lost his mind at this entire rite-of-passage of an evening.","ticket":"photos/015-2002-02-15-slipknot/ticket.jpg","photos":[],"posters":["photos/015-2002-02-15-slipknot/poster-1.jpg"]},{"event":"","date":"2002-02-25","endDate":null,"bands":["Mull Historical Society","Minuteman"],"venue":"Roadhouse","city":"Manchester","description":"The Roadhouse was a brilliant venue I was fortunate enough to see some great things at, and play at a few times, and it's a horrible shame it's not around anymore.\n\nMull Historical Society were (are? was? is?) a great band, too.","ticket":"photos/016-2002-02-25-mull-historical-society/ticket.jpg","photos":[],"posters":[]},{"event":"","date":"2002-03-16","endDate":null,"bands":["Sum 41","Reel Big Fish","Wilt"],"venue":"Apollo","city":"Manchester","description":"I missed Sum 41 at the Academy a few months before because it sold out, but this one had Reel Big Fish, so it was probably better.","ticket":"photos/017-2002-03-16-sum-41/ticket.jpg","photos":[],"posters":["photos/017-2002-03-16-sum-41/poster-1.jpg"]},{"event":"","date":"2002-03-22","endDate":null,"bands":["Stomp"],"venue":"Lowry Lyric Theatre","city":"Manchester","description":"You know, them with the bins and that.","ticket":"photos/018-2002-03-22-stomp/ticket.jpg","photos":[],"posters":[]},{"event":"","date":"2002-03-25","endDate":null,"bands":["The Strokes","Stereo Total"],"venue":"Apollo","city":"Manchester","description":"Delighted I got to see The Strokes touring the immense 'Is This It'. They were tremendous. The stand-out memory of this night is the bizarre two-piece support band Stereo Total, though. I really need to see if I can find any of their music.","ticket":"photos/019-2002-03-25-the-strokes/ticket.jpg","photos":[],"posters":[]},{"event":"Clownarmy Soundsystem: Peer Hat 2","date":"2026-11-21","endDate":null,"bands":["Chumpwrecker","Belle Seraphin","Allen Kent","Mike From Scumface","Dee Jay Prism","Pierrot The Acid Clown"],"venue":"Peer Hat","city":"Manchester","description":"Help me, I am middle aged nursing two broken bones, and 4 gigs in 4 nights was certainly a choice.\n\nMy second to last gig (playing) of the year. These are always fun because they're lineups I really should stick out like a sore thumb on. A load of electronic producers and DJs and then one bald idiot doing shouty punk.\n\nIt works, though, and it's a lot of fun.","ticket":"photos/020-2026-11-21-clownarmy-soundsystem-peer-hat-2/ticket.jpg","photos":[],"posters":["photos/020-2026-11-21-clownarmy-soundsystem-peer-hat-2/poster-1.jpg"]},{"event":"Jon Hopkins with Maddie Ashman & Leo Abrahams","date":"2026-11-25","endDate":null,"bands":["Jon Hopkins"],"venue":"Aviva Studios Hall","city":"Manchester","description":"This was spectacular. Genuinely unbelievably good, and it was very cool to see Maddie Ashman too, having been a big fan on here.\n\nIt was a little on the short side, but definitely one of the best things I've seen this year.","ticket":"photos/021-2026-11-25-jon-hopkins-with-maddie-ashman-leo-abrahams/ticket.jpg","photos":["photos/021-2026-11-25-jon-hopkins-with-maddie-ashman-leo-abrahams/photo-1.jpg"],"posters":["photos/021-2026-11-25-jon-hopkins-with-maddie-ashman-leo-abrahams/poster-1.jpg"]},{"event":"Raised By Owls: The Big Metal Gameshow","date":"2026-11-27","endDate":null,"bands":["Raised By Owls","Nic-Cage Against The Machine","Malamutant"],"venue":"Rebellion","city":"Manchester","description":"This was stupidly good fun. Just daft, and great, and GREAT.\n\nAnd a much deserved win for the green team, obviously.\n\nMalamutant are also fun.","ticket":"photos/022-2026-11-27-raised-by-owls-the-big-metal-gameshow/ticket.png","photos":["photos/022-2026-11-27-raised-by-owls-the-big-metal-gameshow/photo-1.jpg","photos/022-2026-11-27-raised-by-owls-the-big-metal-gameshow/photo-2.jpg","photos/022-2026-11-27-raised-by-owls-the-big-metal-gameshow/photo-3.jpg"],"posters":["photos/022-2026-11-27-raised-by-owls-the-big-metal-gameshow/poster-1.jpg"]}]};
+gigs=(DATA&&Array.isArray(DATA.gigs)?DATA.gigs:[]).map((g,i)=>({...g,id:'g'+i}));
+status('');
+if(DATA&&DATA.taken)$('#foot').textContent='Snapshot taken '+fmtDate(String(DATA.taken).slice(0,10),{day:'numeric',month:'long',year:'numeric'})+'.';
+render();
+}
+</script>
+</body></html>
